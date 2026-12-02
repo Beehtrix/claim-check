@@ -379,8 +379,8 @@ def render(value, fmt):
     if fmt.startswith("{"):
         try:
             return fmt.format(value)
-        except (ValueError, KeyError, IndexError) as exc:
-            raise ConfigError("format %r failed: %s" % (fmt, exc))
+        except (TypeError, ValueError, KeyError, IndexError) as exc:
+            raise ConfigError("format %r failed for value %r: %s" % (fmt, value, exc))
     name, _, arg = fmt.partition(":")
     name = name.strip().lower()
     digits = int(arg) if arg.strip().isdigit() else None
@@ -415,6 +415,23 @@ def as_number(text):
     return float(cleaned)
 
 
+def allowed_delta(want, tolerance):
+    """Absolute allowed gap for *want*, or None for an exact match.
+
+    Raises ConfigError when tolerance is set but is not a number or a
+    percentage like '2%'.
+    """
+    if tolerance is None:
+        return None
+    tol = str(tolerance).strip()
+    try:
+        if tol.endswith("%"):
+            return abs(want) * float(tol[:-1]) / 100.0
+        return abs(float(tol))
+    except ValueError:
+        raise ConfigError("tolerance: must be a number or a percentage like '2%'")
+
+
 def matches(expected_text, found_text, tolerance):
     """Formatting is forgiven, arithmetic is not."""
     want, got = as_number(expected_text), as_number(found_text)
@@ -422,11 +439,7 @@ def matches(expected_text, found_text, tolerance):
         return str(expected_text).strip() == str(found_text).strip()
     if tolerance is None:
         return abs(want - got) < 1e-9
-    tol = str(tolerance).strip()
-    if tol.endswith("%"):
-        allowed = abs(want) * float(tol[:-1]) / 100.0
-    else:
-        allowed = abs(float(tol))
+    allowed = allowed_delta(want, tolerance)
     return abs(want - got) <= allowed + 1e-12
 
 
@@ -500,7 +513,14 @@ def check_claim(claim, root, allow_commands):
         return row, None
 
     tolerance = claim.get("tolerance")
-    bad = [m for m in hits if not matches(expected, m.group(1), tolerance)]
+    try:
+        # Validate once per claim before any comparison so a bad tolerance:
+        # becomes this claim's ERROR row instead of aborting the whole run.
+        allowed_delta(0.0, tolerance)
+        bad = [m for m in hits if not matches(expected, m.group(1), tolerance)]
+    except ConfigError as exc:
+        row["note"] = str(exc)
+        return row, None
     row["found"] = hits[0].group(1).strip()
     row["line"] = line_of(body, hits[0].start())
     if bad:

@@ -168,6 +168,59 @@ with repo({"DOC.md": BASE_DOC, "claims.yml": BASE_CONFIG}) as root:
     code, out, report = run(root, fail_on_drift=False)
     check("--no-fail-on-drift cannot hide an ERROR", code == 2, out)
 
+# A null metric under a Python format spec, or a non-numeric tolerance:, must
+# name the faulty claim as ERROR and leave its neighbours reported — never a
+# traceback that aborts the whole run (issue #5).
+NULL_FORMAT_CONFIG = """
+claims:
+  - id: b
+    doc: DOC.md
+    json: metrics.json
+    path: b
+  - id: a
+    doc: DOC.md
+    json: metrics.json
+    path: a
+    format: "{:.2f}"
+"""
+with repo({"DOC.md": "<!--claim:b-->5<!--/claim--> <!--claim:a-->1.00<!--/claim-->",
+           "claims.yml": NULL_FORMAT_CONFIG,
+           "metrics.json": json.dumps({"a": None, "b": 5})}) as root:
+    code, out, report = run(root)
+    check("null + format spec -> ERROR row not traceback",
+          code == 2
+          and status_of(report, "b") == cc.OK
+          and status_of(report, "a") == cc.ERROR
+          and "Traceback" not in out
+          and "format" in "".join(
+              r.get("note", "") for r in report.get("claims", []) if r["id"] == "a"),
+          out)
+
+BAD_TOL_CONFIG = """
+claims:
+  - id: b
+    doc: DOC.md
+    json: metrics.json
+    path: b
+  - id: b2
+    doc: DOC.md
+    json: metrics.json
+    path: b
+    tolerance: about 1
+"""
+with repo({"DOC.md": "<!--claim:b-->5<!--/claim--> <!--claim:b2-->5<!--/claim-->",
+           "claims.yml": BAD_TOL_CONFIG,
+           "metrics.json": json.dumps({"a": None, "b": 5})}) as root:
+    code, out, report = run(root)
+    check("non-numeric tolerance -> ERROR row not traceback",
+          code == 2
+          and status_of(report, "b") == cc.OK
+          and status_of(report, "b2") == cc.ERROR
+          and "Traceback" not in out
+          and "tolerance" in "".join(
+              r.get("note", "") for r in report.get("claims", []) if r["id"] == "b2"),
+          out)
+
 
 print("\n3. commands are off until you say otherwise")
 
