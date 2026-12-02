@@ -418,6 +418,28 @@ with repo({"README.md": "Total 1_2345 checks\n",
     check("an underscore-grouped tail of 1_2345 is not accepted as 2345",
           status_of(report, "checks") != cc.OK, out)
 
+# Codex P2: an ungrouped four-digit integer is complete, so a number after it is a neighbour.
+with repo({"README.md": "Count: 1234\nCount: 1235 678 tests\n",
+           "c.yml": "claims:\n  - id: count\n    doc: README.md\n    value: 1234\n"
+                    "    pattern: \"Count: {value}\"\n"}) as root:
+    code, out, report = run(root, config="c.yml")
+    check("a stale later copy after a four-digit integer still drifts",
+          status_of(report, "count") != cc.OK and code != 0, out)
+
+with repo({"README.md": "Seen 1234 567 rows.\n",
+           "c.yml": "claims:\n  - id: rows\n    doc: README.md\n    value: 1234\n"
+                    "    pattern: \"Seen {value} 567 rows\"\n"}) as root:
+    code, out, report = run(root, config="c.yml")
+    check("a pattern that spells the neighbour after a four-digit integer matches",
+          status_of(report, "rows") == cc.OK, out)
+
+with repo({"README.md": "Seen 12 345 rows.\n",
+           "c.yml": "claims:\n  - id: rows\n    doc: README.md\n    value: 12\n"
+                    "    pattern: \"Seen {value} rows\"\n"}) as root:
+    code, out, report = run(root, config="c.yml")
+    check("a grouped three-digit continuation after a short integer is still not a neighbour",
+          status_of(report, "rows") != cc.OK, out)
+
 with repo({"README.md": "Requires Python 3.12+\n",
            "c.yml": "claims:\n  - id: minor\n    doc: README.md\n    value: 12\n"
                     "    pattern: \"Requires Python 3.{value}+\"\n"}) as root:

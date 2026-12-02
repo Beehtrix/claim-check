@@ -470,8 +470,9 @@ def marker_regex(claim_id):
 _INT_CORE = r"(?:\d{1,3}(?:[,_ \u00a0]\d{3})+|\d+)"
 # After the integer: take a decimal, or (when grouping is still legal) reject a
 # three-digit space/NBSP group start. `(?![ \u00a0]\d{3})` is zero-width, so a bare
-# integer with no such neighbour still matches.
-_AFTER_INT = r"(?:\.\d+|(?![ \u00a0]\d{3}))"
+# integer with no such neighbour still matches. Four or more digits in a row cannot be a
+# legal first group ("1235 678": 1235 is complete), so `(?<=\d{4})` lets a neighbour follow.
+_AFTER_INT = r"(?:\.\d+|(?<=\d{4})|(?![ \u00a0]\d{3}))"
 _AFTER_INT_EXEMPT = r"(?:\.\d+)?"  # pattern tail already consumes space+3digits
 # Pattern head ends with a character the left lookbehinds would inspect.
 _VALUE_LEFT_EXEMPT = re.compile(r"[\d+\-.,_]$")
