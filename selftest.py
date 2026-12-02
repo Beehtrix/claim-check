@@ -325,6 +325,50 @@ with repo(base_files(doc=drifted)) as root:
     code, out, report = run(root)
     check("--fix leaves the repo green", code == 0, out)
 
+# Issue #3: {value} used to swallow a number standing right before the claimed one.
+NEIGHBOUR_CONFIG = """
+claims:
+  - id: checks
+    doc: README.md
+    value: 108
+    pattern: "{value} checks"
+  - id: tests
+    doc: README.md
+    value: 44
+    pattern: "{value} tests"
+  - id: rows
+    doc: README.md
+    value: 1284
+    pattern: "{value} rows"
+"""
+NEIGHBOUR_DOC = ("Released in 2026, 108 checks pass.\n"
+                 "Python 3.12, 44 tests run.\n"
+                 "Seen 7 1,284 rows.\n")
+with repo({"README.md": NEIGHBOUR_DOC, "c.yml": NEIGHBOUR_CONFIG}) as root:
+    code, out, report = run(root, config="c.yml")
+    check("a number before ', ' is not part of the value",
+          status_of(report, "checks") == cc.OK, out)
+    check("a version number before ', ' is not part of the value",
+          status_of(report, "tests") == cc.OK, out)
+    check("a number before a space is not part of the value",
+          status_of(report, "rows") == cc.OK, out)
+    check("neighbouring numbers: exit 0", code == 0, out)
+
+with repo({"README.md": "Released in 2026, 100 checks pass.\nSeen 1 284 rows and 1_284 rows.\n",
+           "c.yml": NEIGHBOUR_CONFIG.split("  - id: tests")[0]}) as root:
+    code, out, report = run(root, config="c.yml", fix=True)
+    with open(os.path.join(root, "README.md"), encoding="utf-8") as fh:
+        fixed = fh.read()
+    check("--fix leaves the neighbouring number alone",
+          fixed.startswith("Released in 2026, 108 checks pass.\n"), fixed)
+
+with repo({"README.md": "Total 1,284 rows, 1 284 rows, 1_284 rows, 1,284.50 rows.\n",
+           "c.yml": NEIGHBOUR_CONFIG.split("  - id: checks")[0] +
+                    "  - id: rows\n    doc: README.md\n    value: 1284.5\n"
+                    "    pattern: \"{value} rows.\"\n"}) as root:
+    code, out, report = run(root, config="c.yml")
+    check("a grouped number with decimals still matches", status_of(report, "rows") == cc.OK, out)
+
 TWICE = ("A: <!--claim:total-->12,345<!--/claim-->\n"
          "B: <!--claim:total-->12,000<!--/claim-->\n\nThe rate is 62.0% today.\n")
 with repo(base_files(doc=TWICE)) as root:
