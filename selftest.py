@@ -369,6 +369,16 @@ with repo({"README.md": "Total 1,284 rows, 1 284 rows, 1_284 rows, 1,284.50 rows
     code, out, report = run(root, config="c.yml")
     check("a grouped number with decimals still matches", status_of(report, "rows") == cc.OK, out)
 
+# A token the grammar does not support must not match by its tail ("1,2345" -> 2345).
+with repo({"README.md": "Total 1,2345 checks, then 1.234,5 rows.\n",
+           "c.yml": "claims:\n  - id: checks\n    doc: README.md\n    value: 2345\n"
+                    "    pattern: \"{value} checks\"\n  - id: rows\n    doc: README.md\n"
+                    "    value: 5\n    pattern: \"{value} rows\"\n"}) as root:
+    code, out, report = run(root, config="c.yml")
+    check("an ungrouped tail of 1,2345 is not accepted as 2345",
+          status_of(report, "checks") != cc.OK, out)
+    check("the tail of 1.234,5 is not accepted as 5", status_of(report, "rows") != cc.OK, out)
+
 TWICE = ("A: <!--claim:total-->12,345<!--/claim-->\n"
          "B: <!--claim:total-->12,000<!--/claim-->\n\nThe rate is 62.0% today.\n")
 with repo(base_files(doc=TWICE)) as root:

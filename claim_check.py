@@ -457,8 +457,9 @@ def marker_regex(claim_id):
 # A number: digits, optionally grouped as 1,284 / 1 284 / 1_284 (one separator, then
 # exactly three digits), optionally followed by a decimal part. A separator that is not
 # followed by three digits ends the number, so "2026, 108" is two numbers. European
-# style 1.234,5 is not supported.
-_VALUE = r"([-+]?(?:\d{1,3}(?:[,_ \u00a0]\d{3})+|\d+)(?:\.\d+)?)"
+# style 1.234,5 is not supported, and a number is never read from the middle of one
+# (the lookbehinds), so an unsupported token such as 1,2345 does not match as 2345.
+_VALUE = r"(?<!\d)(?<!\d[,.])([-+]?(?:\d{1,3}(?:[,_ \u00a0]\d{3})+|\d+)(?:\.\d+)?)"
 
 
 def pattern_regex(pattern):

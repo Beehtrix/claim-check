@@ -294,7 +294,7 @@ unbacked_ignore:
 ```bash
 git clone https://github.com/tonydzi/claim-check
 cd claim-check
-python3 selftest.py                                  # 116 checks, every one broken by a mutant first
+python3 selftest.py                                  # 118 checks, every one broken by a mutant first
 python3 claim_check.py --config examples/claims.yml  # the worked example
 ```
 
