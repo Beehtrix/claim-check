@@ -433,6 +433,21 @@ with repo({"README.md": "Seen 1234 567 rows.\n",
     check("a pattern that spells the neighbour after a four-digit integer matches",
           status_of(report, "rows") == cc.OK, out)
 
+# Codex P2: a number straight after an ellipsis is its own occurrence, not a decimal tail.
+with repo({"README.md": "First run: 108 checks\nRetry...109 checks\n",
+           "c.yml": "claims:\n  - id: checks\n    doc: README.md\n    value: 108\n"
+                    "    pattern: \"{value} checks\"\n"}) as root:
+    code, out, report = run(root, config="c.yml")
+    check("a stale copy after an ellipsis still drifts",
+          status_of(report, "checks") != cc.OK and code != 0, out)
+
+with repo({"README.md": "Total 1.109 checks and .109 checks\n",
+           "c.yml": "claims:\n  - id: checks\n    doc: README.md\n    value: 109\n"
+                    "    pattern: \"{value} checks\"\n"}) as root:
+    code, out, report = run(root, config="c.yml")
+    check("the tail of a decimal after a single dot is still not a value",
+          status_of(report, "checks") != cc.OK, out)
+
 with repo({"README.md": "Seen 12 345 rows.\n",
            "c.yml": "claims:\n  - id: rows\n    doc: README.md\n    value: 12\n"
                     "    pattern: \"Seen {value} rows\"\n"}) as root:

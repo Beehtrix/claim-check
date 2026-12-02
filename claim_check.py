@@ -462,7 +462,8 @@ def marker_regex(claim_id):
 # (1,2345 / 1_2345); the end guard stops a prefix of such a token certifying a
 # different value. Grouping is only legal before the decimal point, so a space/NBSP
 # three-digit continuation check applies only to the integer form ("1 2345" rejected,
-# "109 44" allowed as two numbers). Once a decimal part is complete ("0.6 123"), a
+# "109 44" allowed as two numbers). A number straight after an ellipsis ("Retry...109")
+# is its own number, not a decimal tail. Once a decimal part is complete ("0.6 123"), a
 # following whitespace-delimited number is a neighbour, not a group. When the pattern
 # itself puts a digit/sign/separator immediately before or after {value}, the matching
 # side's guards are omitted so explicit literals like "Python 3.{value}" or
@@ -481,7 +482,7 @@ _VALUE_LEFT_EXEMPT = re.compile(r"[\d+\-.,_]$")
 def _value_group(after_int):
     """Capture group for {value}; `after_int` is _AFTER_INT or _AFTER_INT_EXEMPT."""
     return (
-        r"(?<![\d.])("
+        r"(?:(?<![\d.])|(?<=\.\.))("
         r"[-+]" + _INT_CORE + after_int
         + r"|"
         r"(?<!\d[,._])(?<![+\-])" + _INT_CORE + after_int
