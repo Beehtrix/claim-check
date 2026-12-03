@@ -581,15 +581,33 @@ def scan_unbacked(body, ignore):
 # reporting
 # --------------------------------------------------------------------------- #
 
+def _workflow_escape_data(text):
+    """Escape a workflow-command message per GitHub's rules."""
+    return (str(text).replace("%", "%25")
+                     .replace("\r", "%0D")
+                     .replace("\n", "%0A"))
+
+
+def _workflow_escape_property(text):
+    """Escape a workflow-command property value (also :, ,)."""
+    return (_workflow_escape_data(text)
+            .replace(":", "%3A")
+            .replace(",", "%2C"))
+
+
 def annotate(row):
+    # GitHub requires a space after the command name (`::error file=...`), not a
+    # comma (`::error,file=...`). The comma form is plain log text and never
+    # becomes a check-run annotation.
     level = "error" if row["status"] in (DRIFT, MISSING, ERROR) else "notice"
-    where = ""
-    if row.get("doc"):
-        where = ",file=%s" % row["doc"]
-        if row.get("line"):
-            where += ",line=%d" % row["line"]
     message = row["note"] or "%s reproduces (%s)" % (row["id"], row["expected"])
-    print("::%s%s,title=claim-check: %s::%s" % (level, where, row["id"], message))
+    props = []
+    if row.get("doc"):
+        props.append("file=%s" % _workflow_escape_property(row["doc"]))
+        if row.get("line"):
+            props.append("line=%d" % row["line"])
+    props.append("title=%s" % _workflow_escape_property("claim-check: %s" % row["id"]))
+    print("::%s %s::%s" % (level, ",".join(props), _workflow_escape_data(message)))
 
 
 def summary_table(rows):
