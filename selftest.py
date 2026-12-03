@@ -671,6 +671,22 @@ with repo(base_files(doc=BASE_DOC.replace("12,345", "12,000"))) as root:
     check("report carries the version", report["version"] == cc.__version__, report)
 
 
+print("\n10b. workflow annotations use a space after ::error, not a comma")
+# GitHub only attaches file annotations for `::error file=...`. The comma form
+# (`::error,file=...`) stays plain log text. annotations=False is the suite
+# default, so this path had no coverage until now.
+
+with repo(base_files(doc=BASE_DOC.replace("12,345", "12,000"))) as root:
+    code, out, report = run(root, annotations=True)
+    ann_lines = [ln for ln in out.splitlines() if ln.startswith("::error")]
+    space_ok = any(
+        ln.startswith("::error file=") and "line=" in ln and "title=" in ln
+        for ln in ann_lines)
+    comma_bad = any(ln.startswith("::error,file=") for ln in ann_lines)
+    check("drift with annotations emits ::error file= (space form)",
+          space_ok and not comma_bad, ann_lines)
+
+
 print("\n11. the installed console script keeps the exit-code contract")
 # `python3 claim_check.py` runs under a __main__ guard; `pip install claim-check`
 # installs a console script that never sees that guard. So the "ConfigError ->
