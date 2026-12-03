@@ -485,7 +485,7 @@ def _value_group(after_int):
         r"(?:(?<![\d.])|(?<=\.\.))("
         r"[-+]" + _INT_CORE + after_int
         + r"|"
-        r"(?<!\d[,._])(?<![,_]{2})(?<![+\-])" + _INT_CORE + after_int
+        r"(?<!\d[,._])(?<!\d[,_]{2})(?<![+\-])" + _INT_CORE + after_int
         + r")"
     )
 

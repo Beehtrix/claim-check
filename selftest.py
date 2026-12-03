@@ -434,6 +434,15 @@ with repo({"README.md": "Total 1,,234 checks\n",
     check("a doubled separator is not rewritten to 1,,1234",
           "1,,1234" not in open(os.path.join(root, "README.md"), encoding="utf-8").read(), out)
 
+# Codex P2: a Markdown bold opener (`__109 tests__`) is not a grouping separator, so a stale
+# bold copy must still be found and reported as drift.
+with repo({"README.md": "First: 108 tests\n__109 tests__\n",
+           "c.yml": "claims:\n  - id: tests\n    doc: README.md\n    value: 108\n"
+                    "    pattern: \"{value} tests\"\n"}) as root:
+    code, out, report = run(root, config="c.yml")
+    check("a stale __bold__ number is still reported as drift",
+          status_of(report, "tests") != cc.OK, out)
+
 # Codex P2: an ungrouped four-digit integer is complete, so a number after it is a neighbour.
 with repo({"README.md": "Count: 1234\nCount: 1235 678 tests\n",
            "c.yml": "claims:\n  - id: count\n    doc: README.md\n    value: 1234\n"
