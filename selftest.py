@@ -418,6 +418,22 @@ with repo({"README.md": "Total 1_2345 checks\n",
     check("an underscore-grouped tail of 1_2345 is not accepted as 2345",
           status_of(report, "checks") != cc.OK, out)
 
+# Codex P2: repeated grouping separators must not let the search restart on the last group.
+for text, sep in (("Total 1,,234 checks\n", "1,,234"), ("Total 1__234 checks\n", "1__234")):
+    with repo({"README.md": text,
+               "c.yml": "claims:\n  - id: checks\n    doc: README.md\n    value: 234\n"
+                        "    pattern: \"{value} checks\"\n"}) as root:
+        code, out, report = run(root, config="c.yml")
+        check("a doubled separator in %s is not accepted as 234" % sep,
+              status_of(report, "checks") != cc.OK, out)
+
+with repo({"README.md": "Total 1,,234 checks\n",
+           "c.yml": "claims:\n  - id: checks\n    doc: README.md\n    value: 1234\n"
+                    "    pattern: \"{value} checks\"\n"}) as root:
+    code, out, report = run(root, config="c.yml", fix=True)
+    check("a doubled separator is not rewritten to 1,,1234",
+          "1,,1234" not in open(os.path.join(root, "README.md"), encoding="utf-8").read(), out)
+
 # Codex P2: an ungrouped four-digit integer is complete, so a number after it is a neighbour.
 with repo({"README.md": "Count: 1234\nCount: 1235 678 tests\n",
            "c.yml": "claims:\n  - id: count\n    doc: README.md\n    value: 1234\n"

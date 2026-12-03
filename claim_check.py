@@ -459,7 +459,7 @@ def marker_regex(claim_id):
 # followed by three digits ends the number, so "2026, 108" is two numbers. European
 # style 1.234,5 is not supported. Left lookbehinds stop a match from starting on the
 # unsigned tail of a signed value (1,-2) or inside a grouped/unsupported token
-# (1,2345 / 1_2345); the end guard stops a prefix of such a token certifying a
+# (1,2345 / 1_2345 / 1,,234, where a run of separators never starts a number); the end guard stops a prefix of such a token certifying a
 # different value. Grouping is only legal before the decimal point, so a space/NBSP
 # three-digit continuation check applies only to the integer form ("1 2345" rejected,
 # "109 44" allowed as two numbers). A number straight after an ellipsis ("Retry...109")
@@ -485,7 +485,7 @@ def _value_group(after_int):
         r"(?:(?<![\d.])|(?<=\.\.))("
         r"[-+]" + _INT_CORE + after_int
         + r"|"
-        r"(?<!\d[,._])(?<![+\-])" + _INT_CORE + after_int
+        r"(?<!\d[,._])(?<![,_]{2})(?<![+\-])" + _INT_CORE + after_int
         + r")"
     )
 
